@@ -49,3 +49,5 @@ dialog{background:#fff;color:var(--encre);border-radius:12px 12px 0 0}dialog::ba
 .bienvenue{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(180deg,#DFE5D8,#CBD6C6);min-height:calc(100dvh - var(--bande));margin-bottom:calc(-84px - var(--sb))}.bienvenue h1{font:830 76px/.88 var(--p)}.bienvenue p{text-wrap:balance}.bienvenue small{color:#35475A}
 .fete .coq{margin-top:0}
 .jn strong.long{font-size:56px}
+
+#hors-repos:not([hidden]){display:grid;gap:14px}.champ input::-webkit-date-and-time-value{text-align:left}

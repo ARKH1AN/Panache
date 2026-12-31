@@ -1,7 +1,7 @@
 /* Panache — interface. Tout texte importé passe par html`` qui échappe le balisage. */
 (async function () {
 'use strict';
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 const APERCU = !!window.APERCU; // page de démonstration : ni base personnelle, ni fichiers
 const { plus, lundiDe, rang, ecart, semaineISO, M } = CARNET;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -457,13 +457,13 @@ function feuilleCorriger(id) {
   });
 }
 function feuilleAjouter(date) {
-  ouvrir('Ajouter', html`${choix('genre', [['match', 'Match'], ['libre', 'Séance libre'], ['repos', 'Repos']], 'libre')}
+  ouvrir('Ajouter', html`${choix('genre', [['libre', 'Séance libre'], ['repos', 'Repos']], 'libre')}
     <div id="hors-repos"><label class="champ"><span>Sport</span><select name="sport" id="c-sport">${Object.entries(SPORTS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>${champ('titre', 'Titre', '', { ph: 'Facultatif' })}${champ('duree', 'Durée (min ou mm:ss)', '', { ph: 'Facultatif' })}</div>${champ('date', 'Date', date, { type: 'date', requis: true })}
-    <p class="aide">Une activité ajoutée compte dans le volume, pas dans le taux de régularité.</p>${ERR}<button class="btn fort" type="submit">Continuer</button>`, {
-    pret(z) { const m = () => { const g = $('[name=genre]:checked', z).value; $('#hors-repos').hidden = g === 'repos'; if (g === 'match') $('#c-sport').value = 'football'; }; $$('[name=genre]', z).forEach(x => x.onchange = m); },
+    <p class="aide">Une séance libre vient en plus du programme : elle compte dans le volume, pas dans le taux de régularité.</p>${ERR}<button class="btn fort" type="submit">Continuer</button>`, {
+    pret(z) { const m = () => { $('#hors-repos').hidden = $('[name=genre]:checked', z).value === 'repos'; }; $$('[name=genre]', z).forEach(x => x.onchange = m); },
     async envoi(f) {
       const d = CARNET.lireDuree(f.duree); if (!CARNET.estDate(f.date)) return ['Choisis une date.']; if (Number.isNaN(d)) return ['Durée : écris 30, 28:30 ou 1:02:30.'];
-      const rep = f.genre === 'repos', titre = rep ? 'Repos' : f.titre.trim() || (f.genre === 'match' ? 'Match' : nomSport(f.sport)), sport = rep ? 'repos' : f.sport;
+      const rep = f.genre === 'repos', titre = rep ? 'Repos' : f.titre.trim() || nomSport(f.sport), sport = rep ? 'repos' : f.sport;
       if (!rep && f.date <= jour) return void feuilleResultat({ libre: { titre, sport, dureeSec: d || null, date: f.date } });
       fermer(); await avecAnnulation(titre + ' ajouté au ' + CARNET.dateLongue(f.date) + '.', n => { n.locales.push({ id: uid('L'), date: f.date, sport, titre, dureeSec: d || null, etapes: [], court: null }); });
     }
