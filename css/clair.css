@@ -1,0 +1,48 @@
+/* Style de l'application : carte de jour, pochoir et coq bleu nuit. S'ajoute à app.css. */
+@font-face{font-family:Pochoir;src:url(../fonts/pochoir.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--nuit:#0C2342;--fond:#F3F5F0;--carte:#fff;--creux:#E3E8DD;--trait:rgba(12,35,66,.16);--encre:#0C2342;--douce:#4A5A6A;--ciel:#0055A4;--vif:#0055A4;--terrain:#DFE5D8;--kaki:#65703F;--orfonce:#7A5C00;--p:Pochoir,Titres,sans-serif}
+h1,h2,h3{font-weight:600}h2{font-size:25px}h3{font-size:22px}.tete h1{font:800 48px/.95 var(--p)}.titre h1{font-size:43px}
+.lisere{background:linear-gradient(90deg,#0055A4 33.33%,#fff 0 66.66%,#EF4135 0) bottom/100% 4px no-repeat,var(--terrain)}
+.demo{background:var(--nuit);color:#fff}.demo button{color:#fff}
+.btn,.champ input,.champ textarea,select,.segments,.segments button,.choix,.choix span,.puces button,.recups button,.info,.resume-res,#erreurs:not(:empty),pre,#toast,.record,.jdate,.rond{border-radius:6px}
+.btn{background:#fff;border:1.5px solid rgba(12,35,66,.38);color:var(--encre)}.btn.fort{background:var(--france);border-color:var(--france);color:#fff}
+.barre{background:#D8DED2}.barre b{background:var(--france)}.barre.ok b{background:var(--kaki)}
+
+/* Accueil */
+.hero,.hero.aube,.hero.plein,.hero.soir,.hero.nuit{background:linear-gradient(180deg,#DFE5D8,#CBD6C6);overflow:hidden;isolation:isolate}
+.hero.aube{background:linear-gradient(180deg,#DCE6EA,#D9DFCF)}
+.relief{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.niv{fill:none;stroke:rgba(101,112,63,.26);stroke-width:1}.niv.maitre{stroke:rgba(101,112,63,.5);stroke-width:1.3}
+.jn strong{font:820 min(101px,26.500vw)/.8 var(--p);letter-spacing:-.01em;margin:8px 0 16px -3px}.jn strong.long{font-size:62px;max-width:170px}.jn em{color:#35475A}
+.hero .coq{width:min(194px,49vw);margin:-10px -14px -2px -16px;flex:none}.plumes{color:var(--encre)}.plumes b{color:var(--encre)}
+.coq .corps,.coq .bec{fill:var(--nuit)}.coq .pattes{stroke:var(--nuit)}.coq .aile{fill:var(--france)}.coq .camail{stroke:#fff}.coq .oeil{fill:#fff}
+.plume{fill:rgba(255,255,255,.4);stroke:rgba(12,35,66,.6);stroke-width:1.6}.plume.vide{stroke-dasharray:4 3}
+.plume.faite{stroke:var(--nuit);stroke-width:1.6}.faite.bleu{fill:var(--france)}.faite.blanc{fill:#fff}.partielle.bleu{fill:rgba(0,85,164,.45)}.partielle.blanc{fill:#E4E9EF}.partielle.rouge{fill:rgba(239,65,53,.45)}
+.mission{background:var(--france);color:#fff;border-radius:8px;padding:18px}.mission .sur{color:#fff;margin:-18px -18px 2px;padding:11px 18px;border-bottom:1px solid rgba(255,255,255,.35);font-size:15px}
+.mission h1{font:780 clamp(35px,10.200vw,42px)/.98 var(--p)}.mission .meta{color:#fff}.mission .btn.fort{background:#fff;border-color:#fff;color:#00407C}.mission .btn.clair{background:transparent;border-color:rgba(255,255,255,.65);color:#fff}.mission :focus-visible{outline-color:#fff}
+.bloc,.fait,.reprise{border-radius:8px;border:1px solid var(--trait)}.reprise{background:#fff}
+.trajet{position:relative;aspect-ratio:358/124;margin:0 -8px 6px}.trajet>svg{width:100%;height:100%;overflow:visible}
+.route{fill:none;stroke:var(--kaki);stroke-width:2;stroke-dasharray:4 5}.route.acquise{stroke:var(--nuit);stroke-width:3.5;stroke-dasharray:none}.hampe{stroke:var(--nuit);stroke-width:2.2}.base{fill:var(--nuit)}.fblanc{fill:#fff;stroke:rgba(12,35,66,.35);stroke-width:.6}
+.trajet button{position:absolute;width:44px;height:64px;translate:-50% -20px;display:grid;justify-items:center;align-content:start;gap:3px}
+.trajet button>span{min-width:36px;height:40px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:6px}.trajet .ico{width:19px;height:19px;color:var(--douce)}.trajet small{color:var(--encre);font-size:13px;line-height:1.2}
+.ico-plume{width:30px;height:30px;overflow:visible}.ico-plume+.ico-plume{margin-left:-14px}.tige{fill:none;stroke:var(--nuit);stroke-width:1.5;stroke-linecap:round}.ico-plume .plume.vide{stroke-dasharray:2.500 2}
+.trajet .auj>span{box-shadow:0 0 0 2.5px var(--rouge)}.trajet .auj small{font-weight:750}
+.devise{color:var(--kaki);font-size:25px}
+
+/* Autres écrans */
+.jours .auj .jdate{background:var(--france);color:#fff}.jours .auj .jdate small{color:#fff}
+.statut.faite{color:var(--france)}.statut.partielle{color:var(--france)}
+.segments{background:var(--creux)}.segments [aria-pressed=true]{background:var(--nuit);color:#fff}
+.bascule input{background:#8793A0;border-radius:16px}
+.pt{stroke:#fff}.pt.sel{stroke:var(--nuit)}.pt.or{fill:var(--or);stroke:var(--nuit)}.records b{color:var(--orfonce)}
+.grandchiffre b{font:830 76px/.85 var(--p)}.chemin i{border-color:rgba(12,35,66,.5)}.chemin i.faite{background:var(--france);border-color:var(--france)}.chemin i.partielle{background:rgba(0,85,164,.4)}.chemin i.attente{border-color:rgba(12,35,66,.3)}.chemin .auj{background:var(--creux)}.chemin .auj small{color:var(--encre)}
+#nav{background:#fff}#nav [aria-current=page]{color:var(--france)}
+dialog{background:#fff;color:var(--encre);border-radius:12px 12px 0 0}dialog::backdrop{background:rgba(12,35,66,.55)}#feuille-titre{font:780 38px/1 var(--p)}
+.champ input,.champ textarea,select{background-color:#fff;color:var(--encre);border-color:rgba(12,35,66,.45)}select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230C2342' stroke-width='2'/%3E%3C/svg%3E")}::placeholder{color:#66747F}
+.choix{background:var(--creux)}.choix input:checked+span{background:var(--nuit);color:#fff}.puces button,.recups button{border-color:rgba(12,35,66,.45);color:var(--encre)}
+.etapes input:checked{border-color:var(--france);background-color:var(--france);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.500l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.chrono b{font:820 72px/.85 var(--p)}#recup.actif{color:var(--france)}.resume-res,pre{background:var(--fond)}#erreurs:not(:empty){border:1.5px solid #9B1C13}.info{border-color:rgba(0,85,164,.5)}
+#feuille-corps .bloc{background:var(--fond)}#toast{background:var(--nuit);color:#fff}#toast button{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.celebration{background:linear-gradient(180deg,#E6EBE0,#CBD6C6)}.fete h2{font:820 54px/.92 var(--p)}.fete .btn{background:var(--france);border-color:var(--france);color:#fff}.record{color:#F0CF6A}
+.bienvenue{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(180deg,#DFE5D8,#CBD6C6);min-height:calc(100dvh - 4px);margin-bottom:calc(-84px - var(--sb))}.bienvenue h1{font:830 76px/.88 var(--p)}.bienvenue p{text-wrap:balance}.bienvenue small{color:#35475A}
+.fete .coq{margin-top:0}
+.jn strong.long{font-size:56px}
