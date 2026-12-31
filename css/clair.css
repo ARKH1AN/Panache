@@ -51,3 +51,8 @@ dialog{background:#fff;color:var(--encre);border-radius:12px 12px 0 0}dialog::ba
 .jn strong.long{font-size:56px}
 
 #hors-repos:not([hidden]){display:grid;gap:14px}.champ input::-webkit-date-and-time-value{text-align:left}
+
+.deux>:last-child:nth-child(odd){grid-column:1/-1}.trois .act b.sans,.trois b.sans{font-family:inherit;font-size:15px;font-weight:600;line-height:1.25;color:var(--douce)}
+.anecdote{margin-top:8px;padding-left:10px;border-left:3px solid var(--rouge)}.anecdote button{display:block;width:100%;min-height:44px;text-align:left;font-size:14px;line-height:1.35;color:var(--encre)}.anecdote span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.anecdote [aria-expanded=true] span{display:block}.anecdote small{font-size:13px;color:var(--douce)}.anecdote small[hidden]{display:none}.anecdote a{color:inherit;display:inline-block;padding:12px 0}
+.vient-droite{animation:vd .22s ease-out}.vient-gauche{animation:vg .22s ease-out}@keyframes vd{from{transform:translateX(40px);opacity:.3}}@keyframes vg{from{transform:translateX(-40px);opacity:.3}}
+.calme .vient-droite,.calme .vient-gauche{animation:none}@media (prefers-reduced-motion:reduce){.vient-droite,.vient-gauche{animation:none}}

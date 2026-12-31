@@ -87,7 +87,7 @@ const M = {
   pompesSerie:   { nom: 'Pompes, meilleure série', unite: 'rép.', f: v => nb(v) + ' rép.', record: 1 },
   tractionsSerie:{ nom: 'Tractions, meilleure série', unite: 'rép.', f: v => nb(v) + ' rép.', record: 1 },
   gainageMaxSec: { nom: 'Gainage, plus long maintien', unite: 's', f: duree, record: 1 },
-  temps5kmSec:   { nom: 'Temps sur 5 km', unite: '', f: horloge, record: -1 },
+  temps5kmSec:   { nom: 'Temps moyen au 5 km', unite: '', f: horloge },
   distanceSortie:{ nom: 'Distance par course', unite: 'km', f: v => nb(v / 1000, 2) + ' km', record: 1 },
   dureeSortie:   { nom: 'Temps par activité', unite: 'min', f: duree },
   allure:        { nom: 'Allure par course', unite: '/km', f: fmtAllure, inverse: true },
@@ -99,12 +99,14 @@ const M = {
 };
 const OBJ_SEMAINE = ['seances', 'distanceM', 'dureeSec', 'pompesRep', 'tractionsRep', 'gainageSec'];
 const OBJ_FINAL = ['pompesSerie', 'tractionsSerie', 'gainageMaxSec', 'temps5kmSec', ...OBJ_SEMAINE.slice(1)];
-const PORTES = ['ski', 'velo'];
-const PROTO_5KM = '5 km chronométré';
+const PORTES = ['ski', 'velo', 'natation'];
+/* Types proposés par sport ; le premier est le choix par défaut. */
+const TYPES = { course: { libre: 'Course libre', fractionne: 'Fractionné' }, football: { match: 'Match', entrainement: 'Entraînement' }, ski: { alpin: 'Alpin', randonnee: 'Randonnée' } };
+/* Avant la 1.3, une course portait un « protocole » en texte libre : seul « Fractionné » n'est pas une course libre. */
+const typeDe = r => r.type || (r.sport === 'course' ? /fractionn/i.test(r.protocole || '') ? 'fractionne' : 'libre' : null);
 
 const somme = a => { const v = a.filter(x => typeof x === 'number'); return v.length ? v.reduce((x, y) => x + y, 0) : null; };
 const maxi = a => { const v = a.filter(x => typeof x === 'number'); return v.length ? Math.max(...v) : null; };
-const mini = a => { const v = a.filter(x => typeof x === 'number'); return v.length ? Math.min(...v) : null; };
 const series = (r, nom) => (r.exercices || []).filter(e => e.nom === nom).flatMap(e => e.series);
 const realise = r => r.statut === 'faite' || r.statut === 'partielle';
 
@@ -151,17 +153,21 @@ function volume(etat, du, au) {
   const pond = r.filter(x => x.fcMoy > 0 && x.dureeSec > 0);
   return { nb: r.length,
     dureeSec: somme(r.map(x => x.dureeSec)), skiSec: somme(r.filter(x => x.sport === 'ski').map(x => x.dureeSec)),
-    distanceM: somme(r.filter(x => !PORTES.includes(x.sport)).map(x => x.distanceM)), // ski et vélo à part : leurs km fausseraient la distance à pied
-   
+    distanceM: somme(r.filter(x => !PORTES.includes(x.sport)).map(x => x.distanceM)), // ski, vélo et natation à part : leurs km fausseraient la distance à pied
     allure: comp.length ? allure(somme(comp.map(x => x.dureeSec)), somme(comp.map(x => x.distanceM))) : null,
     pompesRep: somme(r.flatMap(x => series(x, 'pompes'))), pompesSerie: maxi(r.flatMap(x => series(x, 'pompes'))),
     tractionsRep: somme(r.flatMap(x => series(x, 'tractions'))), tractionsSerie: maxi(r.flatMap(x => series(x, 'tractions'))),
     gainageSec: somme(r.flatMap(x => series(x, 'gainage'))), gainageMaxSec: maxi(r.flatMap(x => series(x, 'gainage'))),
     fcMoy: pond.length ? somme(pond.map(x => x.fcMoy * x.dureeSec)) / somme(pond.map(x => x.dureeSec)) : null,
-    fcMax: maxi(r.map(x => x.fcMax)), fcRepos: dern('fcRepos'), vo2: dern('vo2'),
-    temps5kmSec: mini(r.filter(est5km).map(x => x.dureeSec)) };
+    fcMax: maxi(r.map(x => x.fcMax)), fcRepos: dern('fcRepos'), vo2: dern('vo2') };
 }
-const est5km = r => r.sport === 'course' && r.protocole === PROTO_5KM && r.dureeSec > 0 && r.statut === 'faite';
+/* Temps moyen au 5 km : courses libres de 5 km inclus à 10 km exclus, temps total / distance totale × 5 km, sur 28 jours glissants. */
+const compte5km = r => r.sport === 'course' && typeDe(r) === 'libre' && realise(r) && r.dureeSec > 0 && r.distanceM >= 5000 && r.distanceM < 10000;
+function moyenne5km(etat, jour) {
+  const r = etat.resultats.filter(x => compte5km(x) && x.date <= jour && x.date > plus(jour, -FENETRE));
+  return r.length ? { v: somme(r.map(x => x.dureeSec)) / somme(r.map(x => x.distanceM)) * 5000, n: r.length, date: r.map(x => x.date).sort().at(-1) } : null;
+}
+const dates5km = etat => [...new Set(etat.resultats.filter(compte5km).map(r => r.date))].sort();
 const valeurSemaine = (etat, lundi, k) => k === 'seances' ? regularite(etat, lundi).faites : volume(etat, lundi, plus(lundi, 6))[k];
 
 function comparer(etat, lundi, jour, memesJours) {
@@ -184,7 +190,7 @@ function serie(etat, k) {
     const de = (l, f) => l.map(x => ({ date: x.date, v: f(x), r: x })).filter(p => typeof p.v === 'number');
     const ex = { pompes: 'pompes', tractions: 'tractions', gainage: 'gainage' }, nomEx = Object.keys(ex).find(e => k.startsWith(e));
     if (nomEx) pts = de(r, x => (/Serie|Max/.test(k) ? maxi : somme)(series(x, nomEx)));
-    else if (k === 'temps5kmSec') pts = de(r.filter(est5km), x => x.dureeSec);
+    else if (k === 'temps5kmSec') pts = dates5km(etat).map(d => moyenne5km(etat, d));
     else if (k === 'distanceSortie') pts = de(courses, x => x.distanceM);
     else if (k === 'skiSec') pts = de(r.filter(x => x.sport === 'ski'), x => x.dureeSec);
     else if (k === 'dureeSortie') pts = de(r, x => x.dureeSec);
@@ -213,6 +219,11 @@ const FENETRE = 28;
 function suiviCible(etat, c, jour) {
   const haut = c.sens === 'hausse', opt = l => l.reduce((b, p) => !b || (haut ? p.v > b.v : p.v < b.v) ? p : b, null);
   let pts;
+  if (c.metrique === 'temps5kmSec') { // moyenne glissante ; sans course récente, dernière valeur connue
+    const m = moyenne5km(etat, jour), dern = dates5km(etat).filter(d => d <= jour).at(-1), act = m || (dern ? moyenne5km(etat, dern) : null), anc = moyenne5km(etat, plus(jour, -FENETRE));
+    const d = m && anc ? Math.round(m.v) - Math.round(anc.v) : null;
+    return { actuel: act, ancien: !m && !!act, tendance: d === null ? 'Données insuffisantes' : d === 0 ? 'Stable' : (d > 0) === haut ? 'Se rapproche' : 'S’éloigne', ...progression(c.depart, act ? act.v : null, c.cible) };
+  }
   if (M[c.metrique].hebdo) {
     const sem = [...new Set(etat.resultats.filter(realise).map(r => lundiDe(r.date)))].filter(l => plus(l, 6) >= c.dateDepart).sort();
     pts = sem.map(l => ({ date: l, v: valeurSemaine(etat, l, c.metrique) })).filter(p => typeof p.v === 'number');
@@ -275,6 +286,7 @@ function validerProgramme(o, demo) {
     const d = plus(o.lundi, i);
     if (!estObj(j) || j.date !== d) return err('Jour ' + (i + 1) + ' : la date attendue est ' + d + '.');
     if (!Array.isArray(j.seances)) return err(d + ' : la liste des séances est absente.');
+    if (j.anecdote != null && !(estObj(j.anecdote) && txt(j.anecdote.texte, 400) && j.anecdote.texte.trim() && txt(j.anecdote.source, 1000) && j.anecdote.source.trim())) err(d + ' : l’anecdote doit contenir un texte (400 caractères au plus) et une source.');
     j.seances.forEach(s => {
       if (!estObj(s) || !txt(s.id, 80) || !s.id || ['__proto__', 'constructor', 'prototype'].includes(s.id)) return err(d + ' : une séance n’a pas d’identifiant valable.');
       if (ids.has(s.id)) err('L’identifiant de séance ' + s.id + ' figure deux fois.');
@@ -290,7 +302,7 @@ function validerProgramme(o, demo) {
   return { erreurs: [], programme: { version: 1, type: 'PROGRAMME', demo: o.demo, id: o.id, revision: o.revision, lundi: o.lundi, bilanSource: o.bilanSource,
     coach: { commentaire: c.commentaire, priorite: c.priorite, ajustement: c.ajustement },
     objectifs: o.objectifs.map(x => ({ metrique: x.metrique, cible: x.cible })),
-    jours: o.jours.map(j => ({ date: j.date, seances: j.seances.map(s => ({ id: s.id, sport: s.sport, titre: s.titre, dureeSec: s.dureeSec, etapes: [...s.etapes], court: s.court })) })) } };
+    jours: o.jours.map(j => ({ date: j.date, ...(j.anecdote ? { anecdote: { texte: j.anecdote.texte.trim(), source: j.anecdote.source.trim() } } : {}), seances: j.seances.map(s => ({ id: s.id, sport: s.sport, titre: s.titre, dureeSec: s.dureeSec, etapes: [...s.etapes], court: s.court })) })) } };
 }
 
 /* Compare au contenu existant. statut : nouveau | revision | identique | conflit */
@@ -347,7 +359,7 @@ function creerBilan(etat, lundi, ctx, opt = {}) {
     const plan = etat.programmes.find(p => p.lundi === l) || null;
     const entree = { plan, resultats: etat.resultats.filter(r => semaineDe(r) === l).sort((a, b) => a.date < b.date ? -1 : 1).map(r => {
       const x = net({ ...r, note: opt.masquerNotes ? null : r.note, douleur: opt.masquerDouleurs ? null : r.douleur });
-      x.seanceId = r.seanceId || null; x.exercices = r.exercices || []; return x;
+      x.seanceId = r.seanceId || null; x.exercices = r.exercices || []; if (typeDe(r)) x.type = typeDe(r); return x;
     }), mesures: etat.mesures.filter(m => lundiDe(m.date) === l).sort((a, b) => a.date < b.date ? -1 : 1).map(({ id, ...m }) => net(m)) };
     if (!plan) entree.lundi = l;
     const aj = seancesPlan(etat).filter(s => s.lundi === l && etat.ajustements[s.id]).map(s => net({ seanceId: s.id, date: etat.ajustements[s.id].date || null, repos: s.repos || null, titre: s.titre !== s.initial.titre ? s.titre : null, dureeSec: s.dureeSec !== s.initial.dureeSec ? s.dureeSec : null }));
@@ -372,6 +384,10 @@ function validerResultat(r) {
   if (!STATUTS.includes(r.statut)) e.push('Le statut n’est pas valable.');
   if (!posOuNul(r.dureeSec) || r.dureeSec > 86400) e.push('La durée n’est pas valable.');
   if (!posOuNul(r.distanceM) || r.distanceM > 500000) e.push('La distance n’est pas valable.');
+  if (r.type != null && !(Object.hasOwn(TYPES, r.sport) && Object.hasOwn(TYPES[r.sport], r.type))) e.push('Le type d’activité n’est pas valable.');
+  if (!posOuNul(r.deniveleM) || r.deniveleM > 20000) e.push('Le dénivelé n’est pas valable.');
+  if (!posOuNul(r.crawlM) || !posOuNul(r.brasseM)) e.push('Les distances de nage ne sont pas valables.');
+  else if (r.distanceM && (r.crawlM || 0) + (r.brasseM || 0) > r.distanceM) e.push('Crawl et brasse dépassent la distance totale.');
   for (const [k, n] of [['fcMoy', 'moyenne'], ['fcMax', 'maximale']]) if (!posOuNul(r[k]) || (r[k] && (r[k] < 30 || r[k] > 240))) e.push('La FC ' + n + ' doit être comprise entre 30 et 240 bpm.');
   if (r.fcMoy && r.fcMax && r.fcMoy > r.fcMax) e.push('La FC moyenne dépasse la FC maximale.');
   if (r.difficulte != null && !(Number.isInteger(r.difficulte) && r.difficulte >= 1 && r.difficulte <= 5)) e.push('La difficulté va de 1 à 5.');
@@ -426,7 +442,7 @@ function validerSauvegarde(o, demo) {
 }
 
 racine.CARNET = { aujourdhui, plus, ecart, rang, lundiDe, estDate, semaineISO, dateLongue, dateAn, dateCourte, jourCourt, decompte, lireNombre, lireDuree, lireSeries, nb, horloge, duree, allure, fmtAllure,
-  M, OBJ_SEMAINE, OBJ_FINAL, PROTO_5KM, etatVide, seancesPlan, duJour, regularite, volume, valeurSemaine, comparer, serie, record, progression, suiviCible, series, realise, FENETRE,
+  M, OBJ_SEMAINE, OBJ_FINAL, TYPES, typeDe, compte5km, moyenne5km, etatVide, seancesPlan, duJour, regularite, volume, valeurSemaine, comparer, serie, record, progression, suiviCible, series, realise, FENETRE,
   lireJSON, validerProgramme, analyserImport, appliquerImport, creerBilan, nomBilan, nomProgramme, validerResultat, validerMesure, validerCible, creerSauvegarde, validerSauvegarde, stable };
 if (typeof module !== 'undefined') module.exports = racine.CARNET;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

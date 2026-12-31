@@ -16,3 +16,9 @@ Ouvrir l'adresse dans Safari, toucher Partager, puis « Sur l'écran d'accueil �
 Changer `CACHE` dans `sw.js` et `VERSION` dans `js/app.js`.
 
 Polices : Big Shoulders Stencil et Barlow Condensed, licence OFL, voir `fonts/`.
+
+## Nouveautés de la 1.3
+
+- Résultats : champs facultatifs `type` (course `libre` ou `fractionne`, football `match` ou `entrainement`, ski `alpin` ou `randonnee`), `deniveleM`, `crawlM`, `brasseM`. Les anciennes saisies et sauvegardes restent lisibles.
+- `temps5kmSec` : temps moyen au 5 km, soit temps total / distance totale × 5 km sur les courses libres de 5 km inclus à 10 km exclus des 28 derniers jours.
+- PROGRAMME : chaque jour accepte un champ facultatif `"anecdote": { "texte": "…", "source": "https://…" }`, affiché ce jour-là sur l'accueil, sur deux lignes au plus. Viser 90 caractères ; la limite acceptée est de 400. La source, obligatoire, s'affiche en touchant l'anecdote.

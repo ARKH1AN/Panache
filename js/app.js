@@ -1,7 +1,7 @@
 /* Panache — interface. Tout texte importé passe par html`` qui échappe le balisage. */
 (async function () {
 'use strict';
-const VERSION = '1.2.3';
+const VERSION = '1.3';
 const APERCU = !!window.APERCU; // page de démonstration : ni base personnelle, ni fichiers
 const { plus, lundiDe, rang, ecart, semaineISO, M } = CARNET;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -65,7 +65,11 @@ function plumesDe(l) {
 }
 const barre = (pct, c = '') => html`<div class="barre ${c}"><b style="width:${Math.min(100, Math.max(0, pct))}%"></b></div>`;
 const btn = (a, t, c = '', d = {}) => html`<button type="button" class="btn ${c}" data-a="${a}" ${brut(Object.entries(d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' '))}>${t}</button>`;
-const ligneRes = r => [r.dureeSec && CARNET.duree(r.dureeSec), r.distanceM && M.distanceM.f(r.distanceM), r.sport === 'course' && r.distanceM && r.dureeSec && CARNET.fmtAllure(CARNET.allure(r.dureeSec, r.distanceM)), r.fcMoy && 'FC ' + r.fcMoy + (r.fcMax ? ' / ' + r.fcMax : ''), ...(r.exercices || []).map(e => maj(e.nom) + ' ' + e.series.join('-') + (e.unite === 'sec' ? ' s' : ''))].filter(Boolean).join(' · ');
+const distRes = r => r.sport === 'natation' ? CARNET.nb(r.distanceM) + ' m' : M.distanceM.f(r.distanceM);
+const typeRes = r => { const t = CARNET.typeDe(r); return t && CARNET.TYPES[r.sport]?.[t]; };
+/* « Course libre » est le cas courant : on ne le répète pas à chaque ligne. */
+const ligneRes = r => [CARNET.realise(r) && CARNET.typeDe(r) !== 'libre' && typeRes(r), r.dureeSec && CARNET.duree(r.dureeSec), r.distanceM && distRes(r), r.sport === 'course' && r.distanceM && r.dureeSec && CARNET.fmtAllure(CARNET.allure(r.dureeSec, r.distanceM)), r.fcMoy && 'FC ' + r.fcMoy + (r.fcMax ? ' / ' + r.fcMax : ''), ...(r.exercices || []).map(e => maj(e.nom) + ' ' + e.series.join('-') + (e.unite === 'sec' ? ' s' : ''))].filter(Boolean).join(' · ');
+const detailRes = r => html`<p>${ligneRes(r)}</p>${r.deniveleM || r.crawlM || r.brasseM ? html`<p>${[r.deniveleM && 'Dénivelé ' + CARNET.nb(r.deniveleM) + ' m', r.crawlM && 'Crawl ' + CARNET.nb(r.crawlM) + ' m', r.brasseM && 'Brasse ' + CARNET.nb(r.brasseM) + ' m'].filter(Boolean).join(' · ')}</p>` : ''}${r.difficulte ? html`<p>Difficulté ${r.difficulte}/5</p>` : ''}${r.note ? html`<p>${r.note}</p>` : ''}${r.douleur ? html`<p>Douleur : ${r.douleur}</p>` : ''}`;
 const coach = (p, titre) => html`<section class="bloc coach"><h2>${titre}</h2><p class="mot">${p.coach.commentaire}</p><dl><dt>Priorité</dt><dd>${p.coach.priorite}</dd><dt>Ajustement</dt><dd>${p.coach.ajustement}</dd></dl></section>`;
 function objectifsSemaine(l) {
   const p = etat.programmes.find(x => x.lundi === l);
@@ -77,8 +81,10 @@ function objectifsSemaine(l) {
 }
 
 /* ---------- Accueil ---------- */
+/* Source d'une anecdote : seule une adresse https devient un lien, affiché par son nom de domaine. */
+function source(t) { const u = /^https:\/\/[^\s;]+/.exec(t)?.[0]; let h = null; try { h = u && new URL(u).hostname.replace(/^www\./, ''); } catch { /* texte simple */ } return h ? html`Source : <a href="${u}" target="_blank" rel="noopener noreferrer">${h}</a>` : 'Source : ' + t; }
 function vueAccueil() {
-  const g = etat.reglages, dc = CARNET.decompte(g.echeance, jour), l = lundiDe(jour), plumes = plumesDe(l), reg = CARNET.regularite(etat, l), prog = etat.programmes.find(p => p.lundi === l);
+  const g = etat.reglages, dc = CARNET.decompte(g.echeance, jour), l = lundiDe(jour), plumes = plumesDe(l), reg = CARNET.regularite(etat, l), prog = etat.programmes.find(p => p.lundi === l), suivante = etat.programmes.find(p => p.lundi === plus(l, 7)), anecdote = prog?.jours.find(j => j.date === jour)?.anecdote;
   const h = Number(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(new Date()).slice(0, 2));
   const ciel = h >= 5 && h < 10 ? 'aube' : h < 18 && h >= 10 ? 'plein' : h >= 18 && h < 22 ? 'soir' : 'nuit';
   const d = CARNET.duJour(etat, jour), tout = [...d.plan, ...d.locales], aFaire = tout.filter(s => statutDe(s) === 'prevue'), faits = tout.filter(s => s.res).concat(d.libres.map(r => ({ res: r })));
@@ -87,10 +93,11 @@ function vueAccueil() {
   return html`<header class="hero ${ciel}">${brut(CARTE.fond)}
     <div class="salut"><p>${h >= 18 || h < 5 ? 'Bonsoir' : 'Bonjour'}${g.prenom ? ' ' + g.prenom : ''}<small>${maj(CARNET.dateLongue(jour))}</small></p><button class="rond" data-a="reglages" aria-label="Réglages">${ico('reglages')}</button></div>
     <div class="scene"><button class="jn" data-a="echeance" aria-label="Modifier l’échéance"><strong class="${dc.n > 0 && dc.n < 1000 ? '' : 'long'}">${dc.texte}</strong><span>${g.echeance ? CARNET.dateAn(g.echeance) : 'Choisir l’échéance'}${ico('crayon')}</span>${g.echeance && g.provisoire ? html`<em>Date provisoire</em>` : ''}</button>${brut(coq(plumes.length ? plumes : Array(5).fill('vide'), { label: 'Coq, ' + reg.faites + ' plumes sur ' + reg.total }))}</div>
-    <p class="plumes">${legende}</p></header>
+    <p class="plumes">${legende}</p>${anecdote ? html`<div class="anecdote"><button type="button" data-a="anecdote" aria-expanded="false" aria-controls="source"><span>${anecdote.texte}</span></button><small id="source" hidden>${source(anecdote.source)}</small></div>` : ''}</header>
   <div class="page">
     ${bande(l)}
-    ${aFaire.length ? aFaire.map((s, i) => mission(s, i)) : !prog && !tout.length ? html`<section class="mission"><h1>Prépare ta première semaine</h1><p>Importe le programme validé avec Claude, ou note simplement ce que tu fais aujourd’hui.</p>${btn('importer', html`${ico('importer')}Importer ma semaine`, 'fort')}${btn('ajouter', html`${ico('plus')}Ajouter une activité`, 'clair', { date: jour })}</section>`
+    ${aFaire.length ? aFaire.map((s, i) => mission(s, i)) : !prog && !tout.length && suivante ? html`<section class="mission"><h1>Ta prochaine semaine est prête</h1><p>Elle commence le ${CARNET.dateLongue(suivante.lundi)}. D’ici là, tu peux noter ce que tu fais.</p>${btn('semaine', html`${ico('programme')}Voir la semaine`, 'fort', { l: suivante.lundi })}${btn('ajouter', html`${ico('plus')}Ajouter une activité`, 'clair', { date: jour })}</section>`
+    : !prog && !tout.length ? html`<section class="mission"><h1>Prépare ta prochaine semaine</h1><p>Importe le programme validé avec Claude, ou note simplement ce que tu fais aujourd’hui.</p>${btn('importer', html`${ico('importer')}Importer ma semaine`, 'fort')}${btn('ajouter', html`${ico('plus')}Ajouter une activité`, 'clair', { date: jour })}</section>`
     : faits.length ? html`<section class="mission accomplie"><p class="sur">Mission du jour</p><h1>Mission accomplie</h1><p>${demain()}</p></section>`
     : html`<section class="mission repos"><p class="sur">Mission du jour</p><h1>Récupérer</h1><p>Le repos fait partie du programme : c’est là que le travail paie. ${demain()}</p>${btn('mesure', 'Noter ma FC de repos', 'clair')}</section>`}
     ${faits.map(s => html`<button class="fait" data-a="${s.id ? 'seance' : 'resultat'}" data-id="${s.id || s.res.id}">${ico(s.res.sport)}<span><b>${s.titre || nomSport(s.res.sport)}</b><small>${ligneRes(s.res) || LIB[s.res.statut]}</small></span>${pastille(s.res.statut)}</button>`)}
@@ -167,18 +174,19 @@ function vuePerformances() {
   const ligne = k => html`<tr><th scope="row">${k === 'taux' ? 'Régularité' : k === 'fcMoy' ? 'FC moyenne en activité' : M[k].nom}</th><td><b>${val(k, c.a[k])}</b></td><td>${val(k, c.b[k])}</td><td>${deltaTxt(k, c.delta(k))}</td></tr>`;
   const table = r => html`<table><thead><tr><th></th><th>S${semaineISO(l).n}</th><th>S${semaineISO(plus(l, -7)).n}</th><th>Écart</th></tr></thead><tbody>${r.map(ligne)}</tbody></table>`;
   const recs = Object.keys(M).filter(k => M[k].record).map(k => [k, CARNET.record(etat, k)]).filter(x => x[1]);
-  const protos = {}; etat.resultats.filter(r => r.sport === 'course' && CARNET.realise(r) && r.protocole).forEach(r => (protos[r.protocole] ??= []).push(r));
+  const courses = Object.entries(CARNET.TYPES.course).map(([t, n]) => [n, etat.resultats.filter(r => r.sport === 'course' && CARNET.realise(r) && CARNET.typeDe(r) === t)]).filter(x => x[1].length);
   return html`<header class="tete"><div class="titre"><h1>Performances</h1>${btn('mesure', html`${ico('plus')}Mesure`)}</div></header><div class="page">
     <section class="bloc"><div class="semnav petit"><button class="rond" data-a="sem" data-n="-7" aria-label="Semaine précédente">${ico('gauche')}</button><h2>Semaine ${semaineISO(l).n} face à la précédente</h2><button class="rond" data-a="sem" data-n="7" aria-label="Semaine suivante" ${brut(l >= lundiDe(jour) ? 'disabled' : '')}>${ico('droite')}</button></div>
       ${c.enCours ? html`<label class="bascule"><span>Semaine en cours. Comparer les ${c.jours} premiers jours</span><input type="checkbox" data-c="memesJours" ${brut(memesJours ? 'checked' : '')}></label>` : ''}
-      ${lignes.length ? html`${table(lignes.slice(0, 5))}${lignes.length > 5 ? html`<details><summary>Toutes les mesures</summary>${table(lignes.slice(5))}<p class="aide">Distance : hors ski et vélo. FC : à lire avec le contexte. Un écart seul ne permet pas de conclure.</p></details>` : ''}` : html`<p class="aide">Aucune donnée sur ces deux semaines.</p>`}</section>
+      ${lignes.length ? html`${table(lignes.slice(0, 5))}${lignes.length > 5 ? html`<details><summary>Toutes les mesures</summary>${table(lignes.slice(5))}<p class="aide">Distance : hors ski, vélo et natation. FC : à lire avec le contexte. Un écart seul ne permet pas de conclure.</p></details>` : ''}` : html`<p class="aide">Aucune donnée sur ces deux semaines.</p>`}</section>
     <section class="bloc"><h2>Évolution</h2><label class="champ"><span class="cache">Mesure suivie</span><select data-c="metrique" id="metrique">${SUIVI.map(k => html`<option value="${k}" ${brut(k === metrique ? 'selected' : '')}>${M[k].nom}</option>`)}</select></label>
       <div class="segments">${[[7, '7 jours'], [30, '30 jours'], [0, 'Depuis le début']].map(([n, t]) => html`<button data-a="periode" data-n="${n}" aria-pressed="${String(periode === n)}">${t}</button>`)}</div>${graphe()}</section>
     ${recs.length ? html`<section class="bloc"><h2>Records</h2><div class="records">${recs.map(([k, r]) => html`<div>${ico('etoile')}<b>${M[k].f(r.v)}</b><span>${M[k].nom.replace(', meilleure série', '').replace(', plus long maintien', '')}</span><small>${CARNET.dateCourte(r.date)}</small></div>`)}</div></section>` : ''}
-    ${Object.keys(protos).length ? html`<section class="bloc"><h2>Courses comparables</h2>${Object.entries(protos).map(([n, r], i) => html`<details ${brut(i ? '' : 'open')}><summary>${n}<small>${pl(r.length, 'sortie')}</small></summary>${r.sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map(x => html`<div class="course"><b>${CARNET.dateCourte(x.date)}</b><span>${ligneRes(x)}</span>${x.difficulte || x.note ? html`<small>${[x.difficulte && 'Difficulté ' + x.difficulte + '/5', x.note].filter(Boolean).join(' · ')}</small>` : ''}</div>`)}</details>`)}<p class="aide">Parcours, chaleur, vent et fatigue influencent l’allure et la FC.</p></section>` : ''}
+    ${courses.length ? html`<section class="bloc"><h2>Courses</h2>${courses.map(([n, r], i) => html`<details ${brut(i ? '' : 'open')}><summary>${n}<small>${pl(r.length, 'sortie')}</small></summary>${r.sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map(x => html`<div class="course"><b>${CARNET.dateCourte(x.date)}</b><span>${ligneRes(x)}</span>${x.difficulte || x.note ? html`<small>${[x.difficulte && 'Difficulté ' + x.difficulte + '/5', x.note].filter(Boolean).join(' · ')}</small>` : ''}</div>`)}</details>`)}<p class="aide">Parcours, chaleur, vent et fatigue influencent l’allure et la FC.</p></section>` : ''}
     ${etat.programmes.length ? html`<section class="bloc"><h2>Commentaires du coach</h2>${etat.programmes.slice().reverse().map(p => html`<details><summary>Semaine ${semaineISO(p.lundi).n}<small>${p.coach.priorite}</small></summary><p class="mot">${p.coach.commentaire}</p><p class="aide">${p.bilanSource ? 'Analyse de la semaine ' + Number(p.bilanSource.slice(-2)) + '. ' : ''}Ajustement : ${p.coach.ajustement}</p></details>`)}</section>` : ''}
   </div>`;
 }
+const REGLE_5KM = 'Moyenne des courses libres de 5 à 9,99 km sur 28 jours glissants.';
 function graphe() {
   const tous = CARNET.serie(etat, metrique).filter(p => p.date <= jour), debut = periode ? plus(jour, 1 - periode) : tous[0]?.date, pts = tous.filter(p => p.date >= debut), m = M[metrique];
   if (!pts.length) return html`<div class="sansdonnee"><p>${tous.length ? 'Aucune valeur sur cette période.' : 'Pas encore de valeur.'}</p>${tous.length ? html`<small>Dernière : ${m.f(tous.at(-1).v)}, le ${CARNET.dateCourte(tous.at(-1).date)}</small>` : ''}</div>`;
@@ -196,7 +204,7 @@ function graphe() {
     <text x="${g}" y="${H - 6}">${CARNET.dateCourte(x0)}</text>${ecart(x0, jour) ? html`<text x="${W - dr}" y="${H - 6}" text-anchor="end">${CARNET.dateCourte(jour)}</text>` : ''}
     ${pts.length > 1 ? html`<polyline class="trait" points="${pts.map(p => X(p.date).toFixed(1) + ',' + Y(p.v).toFixed(1)).join(' ')}"/>` : ''}
     ${pts.map(p => html`<circle class="pt ${rec && p.i === rec.i && p.date === rec.date ? 'or' : ''} ${p === dern ? 'sel' : ''}" cx="${X(p.date).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="5" data-l="${lire(p)}"/>`)}</svg>
-  <p class="aide">${u ? 'En ' + u.replace(/\.$/, '') + '. ' : ''}${pts.length === 1 ? 'Une seule valeur ne montre pas une tendance.' : m.inverse || metrique === 'temps5kmSec' ? 'Plus la courbe descend, plus tu es rapide.' : ''}</p>
+  <p class="aide">${u ? 'En ' + u.replace(/\.$/, '') + '. ' : ''}${pts.length === 1 ? 'Une seule valeur ne montre pas une tendance.' : m.inverse || metrique === 'temps5kmSec' ? 'Plus la courbe descend, plus tu es rapide.' : ''}${metrique === 'temps5kmSec' ? ' ' + REGLE_5KM : ''}</p>
   <details><summary>Voir les valeurs<small>${pts.length}</small></summary>${pts.slice().reverse().map(p => html`<div class="valeur"><span>${CARNET.dateAn(p.date)}</span><b>${m.f(p.v)}</b></div>`)}</details>
   ${['fcRepos', 'vo2', 'poidsKg'].includes(metrique) ? btn('mesures', 'Corriger une mesure', 'large') : ''}`;
 }
@@ -220,8 +228,8 @@ function vueObjectifs() {
 function carteCible(c) {
   const s = CARNET.suiviCible(etat, c, jour), m = M[c.metrique], a = s.actuel, ec = a ? Math.abs(c.cible - a.v) : null;
   return html`<section class="bloc cible"><div class="titre"><h2>${m.nom}${m.hebdo ? ' par semaine' : ''}</h2><button class="rond" data-a="cible" data-m="${c.metrique}" aria-label="Modifier l’objectif ${m.nom}">${ico('crayon')}</button></div>
-    <div class="trois"><div><small>Départ</small><b>${c.depart === null ? 'À renseigner' : m.f(c.depart)}</b><small>${CARNET.dateCourte(c.dateDepart)}</small></div><div class="act"><small>Actuel</small><b>${a ? m.f(a.v) : 'À renseigner'}</b><small>${a ? CARNET.dateCourte(a.date) : ''}</small></div><div><small>Cible</small><b>${m.f(c.cible)}</b><small>${c.sens === 'hausse' ? 'à la hausse' : 'à la baisse'}</small></div></div>
-    ${barre(s.barre, s.pct >= 100 ? 'ok' : '')}<p class="aide">${s.pct === null ? s.etat : s.pct >= 100 ? 'Cible atteinte (' + CARNET.nb(s.pct) + ' %).' : CARNET.nb(s.pct) + ' % du chemin, encore ' + m.f(ec).replace(/\.$/, '') + '.'} Tendance : ${s.tendance.toLowerCase()}.</p></section>`;
+    <div class="trois"><div><small>Départ</small><b class="${c.depart === null ? 'sans' : ''}">${c.depart === null ? 'À renseigner' : m.f(c.depart)}</b><small>${CARNET.dateCourte(c.dateDepart)}</small></div><div class="act"><small>Actuel</small><b class="${a ? '' : 'sans'}">${a ? m.f(a.v) : 'À renseigner'}</b><small>${a ? CARNET.dateCourte(a.date) : ''}</small></div><div><small>Cible</small><b>${m.f(c.cible)}</b><small>${c.sens === 'hausse' ? 'à la hausse' : 'à la baisse'}</small></div></div>
+    ${barre(s.barre, s.pct >= 100 ? 'ok' : '')}${c.metrique === 'temps5kmSec' ? html`<p class="aide">${a ? s.ancien ? 'Aucune course retenue depuis 28 jours : dernière valeur connue.' : 'Moyenne sur ' + pl(a.n, 'course') + ' libre' + (a.n > 1 ? 's' : '') + ' de 5 à 9,99 km, 28 derniers jours.' : REGLE_5KM}</p>` : ''}<p class="aide">${!a ? 'Pas encore de valeur.' : c.depart === null ? 'Ajoute ton point de départ pour suivre le chemin parcouru.' : s.pct === null ? s.etat + '.' : s.pct >= 100 ? 'Cible atteinte (' + CARNET.nb(s.pct) + ' %).' : CARNET.nb(s.pct) + ' % du chemin, encore ' + m.f(ec).replace(/\.$/, '') + '.'}${a ? ' Tendance : ' + s.tendance.toLowerCase() + '.' : ''}</p></section>`;
 }
 
 /* ---------- Rendu ---------- */
@@ -274,7 +282,7 @@ $('#feuille-form').addEventListener('submit', async e => {
   } catch { /* déjà signalé */ } finally { f.occupe = false; }
 });
 const ERR = html`<div id="erreurs" role="alert"></div>`;
-const champ = (n, t, v, o = {}) => html`<label class="champ"><span>${t}</span>${o.zone ? html`<textarea name="${n}" id="c-${n}" rows="${o.zone}" maxlength="2000" placeholder="${o.ph || ''}">${v ?? ''}</textarea>` : html`<input name="${n}" id="c-${n}" type="${o.type || 'text'}" inputmode="${o.im || 'text'}" value="${v ?? ''}" placeholder="${o.ph || ''}" maxlength="200" autocomplete="off" ${brut(o.requis ? 'required' : '')}>`}</label>`;
+const champ = (n, t, v, o = {}) => html`<label class="champ"><span>${t}</span>${o.zone ? html`<textarea name="${n}" id="c-${n}" rows="${o.zone}" ${brut(o.long ? '' : 'maxlength="2000"')} placeholder="${o.ph || ''}">${v ?? ''}</textarea>` : html`<input name="${n}" id="c-${n}" type="${o.type || 'text'}" inputmode="${o.im || 'text'}" value="${v ?? ''}" placeholder="${o.ph || ''}" maxlength="200" autocomplete="off" ${brut(o.requis ? 'required' : '')}>`}</label>`;
 const choix = (n, opts, v, c = '') => html`<div class="choix ${c}" role="radiogroup">${opts.map(([k, t]) => html`<label><input type="radio" name="${n}" value="${k}" ${brut(String(k) === String(v) ? 'checked' : '')}><span>${t}</span></label>`)}</div>`;
 const ok = t => html`<button class="btn fort" type="submit">${t}</button>`;
 const virgule = v => v === null || v === undefined ? '' : String(v).replace('.', ',');
@@ -292,7 +300,7 @@ function feuilleSeance(id, courte) {
   const actif = st === 'prevue';
   const corps = html`<p class="meta">${ico(s.sport === 'repos' ? 'lune' : s.sport)}${nomSport(s.sport === 'repos' ? 'Repos' : s.sport)} · ${CARNET.dateLongue(s.date)}${c ? ' · 10 min' : s.dureeSec ? ' · ' + CARNET.duree(s.dureeSec) : ''}</p>
     ${s.initial && (s.initial.date !== s.date || s.initial.titre !== s.titre || s.initial.dureeSec !== s.dureeSec) ? html`<p class="aide">Plan initial : ${s.initial.titre}, ${CARNET.dateLongue(s.initial.date)}${s.initial.dureeSec ? ', ' + CARNET.duree(s.initial.dureeSec) : ''}.</p>` : ''}
-    ${s.res ? html`<div class="resume-res">${pastille(st)}<p>${ligneRes(s.res)}</p>${s.res.difficulte ? html`<p>Difficulté ${s.res.difficulte}/5</p>` : ''}${s.res.note ? html`<p>${s.res.note}</p>` : ''}${s.res.douleur ? html`<p>Douleur : ${s.res.douleur}</p>` : ''}</div>` : ''}
+    ${s.res ? html`<div class="resume-res">${pastille(st)}${detailRes(s.res)}</div>` : ''}
     ${actif && s.court ? html`<div class="segments"><button type="button" data-a="version" data-id="${id}" data-c="0" aria-pressed="${String(!c)}">Séance complète</button><button type="button" data-a="version" data-id="${id}" data-c="1" aria-pressed="${String(!!c)}">10 min</button></div>` : ''}
     ${etapes.length ? html`<ol class="etapes">${etapes.map((e, i) => actif ? html`<li><label><input type="checkbox" data-c="etape" data-id="${id}" data-i="${i}" data-courte="${c ? 1 : ''}" ${brut(coches.includes(i) ? 'checked' : '')}><span>${e}</span></label></li>` : html`<li><p>${e}</p></li>`)}</ol>` : ''}
     ${actif ? html`<div class="chrono"><div><b id="chrono">${CARNET.horloge(temps(p))}</b><small id="recup">Chronomètre facultatif</small></div>${btn('chrono', p?.depuis ? 'Pause' : temps(p) ? 'Reprendre' : 'Démarrer', '', { id, c: c ? 1 : '' })}</div>
@@ -306,44 +314,65 @@ function feuilleSeance(id, courte) {
 }
 
 /* --- Saisie d'un résultat --- */
+/* Champs par sport : obligatoires affichés, facultatifs sous « Ajouter des détails ». La date et la durée sont communes. */
+const SAISIE = { course: { oblig: ['distance'] }, football: {}, renforcement: { series: true }, mobilite: {}, marche: { oblig: ['distance'], facul: ['denivele'] }, natation: { oblig: ['distance'], facul: ['crawl', 'brasse'] }, ski: { facul: ['denivele'] }, velo: { oblig: ['distance'], facul: ['denivele'] }, autre: { facul: ['distance', 'denivele'] } };
 function feuilleResultat({ s = null, r = null, libre = null, courte = false }) {
   const base = r || {}, sport = r?.sport || s?.sport || libre.sport, p = s && etat.progressions[s.id], chr = temps(p) >= 60 ? Math.round(temps(p)) : null;
-  const d0 = r ? r.dureeSec : chr || (courte ? 600 : s ? s.dureeSec : libre.dureeSec), ex = n => (base.exercices || []).find(e => e.nom === n)?.series.join(' ') || '';
-  const autres = (base.exercices || []).filter(e => !['pompes', 'tractions', 'gainage'].includes(e.nom));
-  const effort = html`<div class="deux">${champ('pompes', 'Pompes par série', ex('pompes'), { im: 'text', ph: '8 6 5' })}${champ('tractions', 'Tractions par série', ex('tractions'), { ph: '2 1 1' })}</div>${champ('gainage', 'Gainage par maintien, en secondes', ex('gainage'), { ph: '45 40 30' })}`;
-  const dist = champ('distance', 'Distance en km', base.distanceM ? virgule(base.distanceM / 1000) : '', { im: 'decimal', ph: '5,2' });
-  const course = sport === 'course', force = sport === 'renforcement', protos = [...new Set([CARNET.PROTO_5KM, 'Course facile', 'Fractionné', ...etat.resultats.map(x => x.protocole).filter(Boolean)])];
+  const d0 = r ? r.dureeSec : chr || (courte ? 600 : s ? s.dureeSec : null), ex = n => (base.exercices || []).find(e => e.nom === n)?.series.join(' ') || '';
+  const conf = SAISIE[sport] || SAISIE.autre, oblig = conf.oblig || [], facul = conf.facul || [], types = CARNET.TYPES[sport], metres = sport === 'natation', EXOS = [['pompes', 'rep'], ['tractions', 'rep'], ['gainage', 'sec']];
+  // Le choix faite / partielle / pas cette fois ne concerne que les séances du programme, où il fait gagner les plumes.
+  const auPlan = r ? !!r.seanceId || r.statut !== 'faite' : !!s && !s.locale;
+  const CH = {
+    distance: () => metres ? champ('distance', 'Distance en mètres', base.distanceM, { im: 'numeric', ph: '1000' }) : champ('distance', 'Distance en km', base.distanceM ? virgule(base.distanceM / 1000) : '', { im: 'decimal', ph: '5,2' }),
+    denivele: () => champ('denivele', 'Dénivelé en mètres', base.deniveleM, { im: 'numeric', ph: '250' }),
+    crawl: () => champ('crawl', 'Crawl en mètres', base.crawlM, { im: 'numeric', ph: '600' }), brasse: () => champ('brasse', 'Brasse en mètres', base.brasseM, { im: 'numeric', ph: '400' })
+  };
   const date = r ? r.date : s ? (s.date > jour ? jour : s.date) : libre.date;
-  ouvrir(r ? 'Corriger la saisie' : s?.titre || libre?.titre || nomSport(sport), html`
-    ${choix('statut', [['faite', 'Faite'], ['partielle', 'Partielle'], ['manquee', 'Pas cette fois']], base.statut || 'faite')}
-    <div class="realise"><div class="deux">${champ('duree', 'Durée (min ou mm:ss)', d0 ? d0 % 60 ? CARNET.horloge(d0) : d0 / 60 : '', { ph: '30 ou 28:30' })}${course ? dist : champ('date', 'Date', date, { type: 'date', requis: true })}</div>${force ? effort : ''}</div>
+  const type0 = r ? CARNET.typeDe(r) || '' : sport === 'course' && /fractionn/i.test(s?.titre || '') ? 'fractionne' : types && Object.keys(types)[0];
+  ouvrir(r ? 'Corriger la saisie' : s?.titre || nomSport(sport), html`
+    ${libre ? html`<p class="meta">${ico(sport)}${maj(CARNET.dateLongue(date))}</p><input type="hidden" name="date" value="${date}">` : ''}
+    ${auPlan ? choix('statut', [['faite', 'Faite'], ['partielle', 'Partielle'], ['manquee', 'Pas cette fois']], base.statut || 'faite') : html`<input type="hidden" name="statut" value="faite">`}
+    ${libre ? '' : champ('date', 'Date', date, { type: 'date', requis: true })}
+    <div class="realise">${types ? html`<fieldset><legend>Type</legend>${choix('type', Object.entries(types), type0)}</fieldset>` : ''}
+      <div class="deux">${champ('duree', 'Durée (min ou mm:ss)', d0 ? d0 % 60 ? CARNET.horloge(d0) : d0 / 60 : '', { ph: '30 ou 28:30' })}${oblig.map(k => CH[k]())}</div>
+      ${conf.series ? html`<div class="deux">${champ('pompes', 'Pompes par série', ex('pompes'), { ph: '8 6 5' })}${champ('tractions', 'Tractions par série', ex('tractions'), { ph: '2 1 1' })}${champ('gainage', 'Gainage par série, en secondes', ex('gainage'), { ph: '45 40 30' })}</div><p class="aide">Un seul exercice suffit. Laisse vide ce que tu n’as pas fait.</p>` : ''}</div>
     ${ERR}${ok('Enregistrer')}
     <details ${brut(r ? 'open' : '')}><summary>Ajouter des détails<small>facultatif</small></summary><div class="realise">
-      ${course ? html`${champ('date', 'Date', date, { type: 'date', requis: true })}<label class="champ"><span>Protocole, pour comparer</span><input name="protocole" id="c-protocole" list="protos" value="${base.protocole || ''}" maxlength="80" placeholder="Course facile" autocomplete="off"><datalist id="protos">${protos.map(x => html`<option value="${x}">`)}</datalist></label><div class="puces">${protos.slice(0, 3).map(x => html`<button type="button" data-a="proto" data-v="${x}">${x}</button>`)}</div>` : ''}
+      ${facul.length ? html`<div class="deux">${facul.map(k => CH[k]())}</div>` : ''}
       <div class="deux">${champ('fcMoy', 'FC moyenne', base.fcMoy, { im: 'numeric', ph: 'bpm' })}${champ('fcMax', 'FC maximale', base.fcMax, { im: 'numeric', ph: 'bpm' })}</div>
-      <fieldset><legend>Difficulté ressentie</legend>${choix('difficulte', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], base.difficulte || '', 'notes')}<small>1 très facile, 5 très dur</small></fieldset>
-      ${course ? '' : dist}${force ? '' : effort}</div>
-      ${champ('note', 'Sensations, contexte', base.note, { zone: 2 })}${champ('douleur', 'Douleur éventuelle', base.douleur, { ph: 'Zone et intensité' })}
+      <fieldset><legend>Difficulté ressentie</legend>${choix('difficulte', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], base.difficulte || '', 'notes')}<small>1 très facile, 5 très dur</small></fieldset></div>
+      ${champ('note', 'Contexte', base.note, { zone: 2, ph: 'Terrain, météo, sensations…' })}${champ('douleur', 'Douleur éventuelle', base.douleur, { ph: 'Zone et intensité' })}
     </details>`, {
     pret(z) {
+      if (!auPlan) return z.classList.remove('manquee');
       const du = $('[name=duree]', z), init = du.value;
       const maj = () => { const st = $('[name=statut]:checked', z).value; z.classList.toggle('manquee', st === 'manquee'); if (!r && !chr) { if (st === 'partielle' && du.value === init) du.value = ''; if (st === 'faite' && !du.value) du.value = init; } };
       $$('[name=statut]', z).forEach(x => x.onchange = maj); maj();
     },
     async envoi(f) {
       const e = [], num = (k, n) => { const v = CARNET.lireNombre(f[k]); if (Number.isNaN(v)) e.push(n + ' : nombre attendu, par exemple 5,2.'); return v || null; };
-      const x = { id: r?.id || uid('R'), seanceId: r ? r.seanceId : s && !s.locale ? s.id : null, date: f.date, sport, statut: f.statut };
-      if (r?.titre || libre?.titre || s?.locale) x.titre = r?.titre || libre?.titre || s.titre;
-      if (f.statut !== 'manquee') {
-        x.dureeSec = CARNET.lireDuree(f.duree); if (Number.isNaN(x.dureeSec)) e.push('Durée : écris 30, 28:30 ou 1:02:30.'); x.dureeSec ||= null;
-        const km = num('distance', 'Distance'); x.distanceM = km ? Math.round(km * 1000) : null;
-        x.fcMoy = num('fcMoy', 'FC moyenne'); x.fcMax = num('fcMax', 'FC maximale'); x.difficulte = f.difficulte ? Number(f.difficulte) : null; x.protocole = f.protocole?.trim() || null;
-        x.exercices = [...autres]; for (const [k, u] of [['pompes', 'rep'], ['tractions', 'rep'], ['gainage', 'sec']]) { const v = CARNET.lireSeries(f[k]); if (v === null) e.push(maj(k) + ' : sépare les séries par un espace, par exemple 8 6 5.'); else if (v.length) x.exercices.push({ nom: k, series: v, unite: u }); }
+      const fait = f.statut !== 'manquee';
+      // Une correction part de l'ancienne saisie : ce que le formulaire n'affiche plus (ancien protocole, exercices notés avec une course…) est conservé.
+      const x = { ...(r && fait ? r : {}), id: r?.id || uid('R'), seanceId: r ? r.seanceId : s && !s.locale ? s.id : null, date: f.date, sport, statut: f.statut };
+      if (r?.titre || s?.locale) x.titre = r?.titre || s.titre;
+      // Un champ obligatoire absent d'une ancienne saisie ne bloque pas sa correction.
+      const manque = (v, avant, n) => { if (!v && !e.length && (!r || r.statut === 'manquee' || avant)) e.push(n); };
+      if (fait) {
+        x.dureeSec = CARNET.lireDuree(f.duree); if (Number.isNaN(x.dureeSec)) e.push('Durée : écris 30, 28:30 ou 1:02:30.'); x.dureeSec ||= null; manque(x.dureeSec, r?.dureeSec, 'Indique la durée.');
+        if (f.distance !== undefined) { const v = num('distance', 'Distance'); if (metres && v && v < 25) e.push('Distance : écris-la en mètres, par exemple 1000.'); x.distanceM = v ? Math.round(metres ? v : v * 1000) : null; if (oblig.includes('distance')) manque(x.distanceM, r?.distanceM, 'Indique la distance.'); }
+        for (const [k, c, n] of [['denivele', 'deniveleM', 'Dénivelé'], ['crawl', 'crawlM', 'Crawl'], ['brasse', 'brasseM', 'Brasse']]) if (f[k] !== undefined) { const v = num(k, n); x[c] = v && Math.round(v); }
+        if (types) { x.type = f.type || null; if (!x.type && !r) e.push('Choisis le type.'); }
+        x.fcMoy = num('fcMoy', 'FC moyenne'); x.fcMax = num('fcMax', 'FC maximale'); x.difficulte = f.difficulte ? Number(f.difficulte) : null;
+        if (conf.series) {
+          x.exercices = (base.exercices || []).filter(y => !EXOS.some(([k]) => k === y.nom));
+          for (const [k, u] of EXOS) { const v = CARNET.lireSeries(f[k]); if (v === null) e.push(maj(k) + ' : sépare les séries par un espace, par exemple 8 6 5.'); else if (v.length) x.exercices.push({ nom: k, series: v, unite: u }); }
+          manque(x.exercices.length, r?.exercices?.length, 'Indique au moins un exercice : pompes, tractions ou gainage.');
+        } else x.exercices = base.exercices || [];
         if (courte || r?.courte) x.courte = true;
       } else x.exercices = [];
       x.note = f.note.trim() || null; x.douleur = f.douleur.trim() || null;
       if (!e.length) e.push(...CARNET.validerResultat(x)); if (f.date > jour) e.push('La date est dans le futur.'); if (e.length) return e;
-      for (const k in x) if (x[k] === null && k !== 'seanceId') delete x[k];
+      for (const k in x) if ((x[k] === null || x[k] === undefined) && k !== 'seanceId') delete x[k];
       const avantRec = Object.keys(M).filter(k => M[k].record).map(k => [k, CARNET.record(etat, k)]);
       await modifier(n => {
         n.resultats = n.resultats.filter(y => y.id !== x.id && (!x.seanceId || y.seanceId !== x.seanceId)); n.resultats.push(x);
@@ -373,7 +402,7 @@ function donner(nom, objet) {
 async function copier(t, message = 'Copié. Colle-le dans la conversation avec Claude.') { try { await navigator.clipboard.writeText(t); toast(message); } catch { toast('Copie refusée par le navigateur. Utilise le fichier.'); } }
 function feuilleLire(titre, intro, suite, exemples = '') {
   ouvrir(titre, html`<p>${intro}</p><label class="btn fort fichier">${ico('importer')}Choisir le fichier<input type="file" id="fichier" accept=".json,.txt,application/json,text/plain"></label>
-    ${champ('colle', 'Ou coller le texte du fichier', '', { zone: 4, ph: '{ "version": 1, …' })}${ERR}<button class="btn large" type="submit">Vérifier le texte collé</button>${exemples}`, {
+    ${champ('colle', 'Ou coller le texte du fichier', '', { zone: 4, long: true, ph: '{ "version": 1, …' })}${ERR}<button class="btn large" type="submit">Vérifier le texte collé</button>${exemples}`, {
     pret(z) { $('#fichier', z).onchange = async e => { const f = e.target.files[0]; if (!f) return; try { montrer(suite(await lireFichier(f))); } catch { montrer(['Ce fichier ne peut pas être lu.']); } e.target.value = ''; }; },
     envoi: async f => suite(f.colle)
   });
@@ -388,7 +417,7 @@ function verifierProgramme(texte) {
   const L = { ajout: 'Ajoutée', modif: 'Modifiée', retrait: 'Retirée' };
   ouvrir('Vérifier avant d’importer', html`<h3 class="gros">Semaine ${semaineISO(p.lundi).n}, ${CARNET.dateCourte(p.lundi)} au ${CARNET.dateCourte(plus(p.lundi, 6))}</h3>
     <p class="aide">${pl(n, 'séance')}, révision ${p.revision}. ${a.statut === 'nouveau' ? 'Nouvelle semaine.' : a.statut === 'revision' ? 'Remplace la révision ' + a.ancien.revision + ', tes résultats sont conservés.' : 'Cette semaine est déjà importée à l’identique.'}</p>
-    ${a.infos.map(i => html`<p class="info">${i}</p>`)}
+    ${p.jours.some(j => j.anecdote) ? html`<p class="aide">${pl(p.jours.filter(j => j.anecdote).length, 'anecdote')} pour l’accueil.</p>` : ''}${a.infos.map(i => html`<p class="info">${i}</p>`)}
     ${a.diff ? html`<h3>Différences</h3><ul class="diff">${a.diff.length ? a.diff.map(d => html`<li><b>${L[d.t]}</b> ${d.s.titre}, ${CARNET.dateLongue(d.s.date)}${d.s.dureeSec ? ', ' + CARNET.duree(d.s.dureeSec) : ''}${d.v ? html`<small>Avant : ${d.v.titre}, ${CARNET.dateLongue(d.v.date)}${d.v.dureeSec ? ', ' + CARNET.duree(d.v.dureeSec) : ''}</small>` : ''}</li>`) : html`<li>Aucune séance modifiée.</li>`}</ul>` : ''}
     <ul class="apercu">${p.jours.map(d => html`<li><b>${CARNET.jourCourt(d.date)}</b><span>${d.seances.length ? d.seances.map(s => s.titre + (s.dureeSec ? ', ' + CARNET.duree(s.dureeSec) : '')).join(' + ') : 'Repos'}</span></li>`)}</ul>
     ${p.objectifs.length ? html`<p>${p.objectifs.map(o => M[o.metrique].nom + ' : ' + M[o.metrique].f(o.cible)).join(' · ')}</p>` : ''}${coach(p, 'Le mot du coach')}${ERR}
@@ -458,20 +487,20 @@ function feuilleCorriger(id) {
 }
 function feuilleAjouter(date) {
   ouvrir('Ajouter', html`${choix('genre', [['libre', 'Séance libre'], ['repos', 'Repos']], 'libre')}
-    <div id="hors-repos"><label class="champ"><span>Sport</span><select name="sport" id="c-sport">${Object.entries(SPORTS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>${champ('titre', 'Titre', '', { ph: 'Facultatif' })}${champ('duree', 'Durée (min ou mm:ss)', '', { ph: 'Facultatif' })}</div>${champ('date', 'Date', date, { type: 'date', requis: true })}
+    <div id="hors-repos"><label class="champ"><span>Sport</span><select name="sport" id="c-sport">${Object.entries(SPORTS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label></div>${champ('date', 'Date', date, { type: 'date', requis: true })}
     <p class="aide">Une séance libre vient en plus du programme : elle compte dans le volume, pas dans le taux de régularité.</p>${ERR}<button class="btn fort" type="submit">Continuer</button>`, {
     pret(z) { const m = () => { $('#hors-repos').hidden = $('[name=genre]:checked', z).value === 'repos'; }; $$('[name=genre]', z).forEach(x => x.onchange = m); },
     async envoi(f) {
-      const d = CARNET.lireDuree(f.duree); if (!CARNET.estDate(f.date)) return ['Choisis une date.']; if (Number.isNaN(d)) return ['Durée : écris 30, 28:30 ou 1:02:30.'];
-      const rep = f.genre === 'repos', titre = rep ? 'Repos' : f.titre.trim() || nomSport(f.sport), sport = rep ? 'repos' : f.sport;
-      if (!rep && f.date <= jour) return void feuilleResultat({ libre: { titre, sport, dureeSec: d || null, date: f.date } });
-      fermer(); await avecAnnulation(titre + ' ajouté au ' + CARNET.dateLongue(f.date) + '.', n => { n.locales.push({ id: uid('L'), date: f.date, sport, titre, dureeSec: d || null, etapes: [], court: null }); });
+      if (!CARNET.estDate(f.date)) return ['Choisis une date.'];
+      const rep = f.genre === 'repos', titre = rep ? 'Repos' : nomSport(f.sport), sport = rep ? 'repos' : f.sport;
+      if (!rep && f.date <= jour) return void feuilleResultat({ libre: { sport, date: f.date } });
+      fermer(); await avecAnnulation(titre + ' ajouté au ' + CARNET.dateLongue(f.date) + '.', n => { n.locales.push({ id: uid('L'), date: f.date, sport, titre, dureeSec: null, etapes: [], court: null }); });
     }
   });
 }
 function feuilleMesure(m) {
   ouvrir(m ? 'Corriger la mesure' : 'Ajouter une mesure', html`${champ('date', 'Date de la mesure', m?.date || jour, { type: 'date', requis: true })}<div class="deux">${champ('fcRepos', 'FC de repos', m?.fcRepos, { im: 'numeric', ph: 'bpm' })}${champ('vo2', 'VO₂ max', virgule(m?.vo2), { im: 'decimal', ph: 'ml/kg/min' })}</div>${champ('poidsKg', 'Poids en kg', virgule(m?.poidsKg), { im: 'decimal', ph: 'Facultatif' })}
-    <p class="aide">Pour un test de pompes, tractions, gainage ou un 5 km, ajoute une séance libre avec ses résultats.</p>${ERR}${ok('Enregistrer')}${m ? btn('supprimerMesure', 'Supprimer cette mesure', 'large', { id: m.id }) : btn('ajouter', 'Ajouter un test ou une séance', 'large', { date: jour })}`, {
+    <p class="aide">Pour une course, des pompes, des tractions ou du gainage, ajoute une séance libre.</p>${ERR}${ok('Enregistrer')}${m ? btn('supprimerMesure', 'Supprimer cette mesure', 'large', { id: m.id }) : btn('ajouter', 'Ajouter une séance', 'large', { date: jour })}`, {
     async envoi(f) {
       const x = { id: m?.id || uid('M'), date: f.date }; for (const k of ['fcRepos', 'vo2', 'poidsKg']) { const v = CARNET.lireNombre(f[k]); if (v !== null) x[k] = v; }
       const e = CARNET.validerMesure(x); if (f.date > jour) e.push('La date est dans le futur.'); if (e.length) return e;
@@ -487,7 +516,7 @@ function feuilleCible(k) {
   ouvrir(c ? 'Modifier l’objectif' : 'Nouvel objectif', html`${c ? html`<h3 class="gros">${M[k].nom}</h3><input type="hidden" name="metrique" value="${k}">` : html`<label class="champ"><span>Mesure</span><select name="metrique" id="c-metrique">${libres.map(x => html`<option value="${x}">${M[x].nom}${M[x].hebdo ? ' par semaine' : ''}</option>`)}</select></label>`}
     ${choix('sens', [['hausse', 'À la hausse'], ['baisse', 'À la baisse']], c?.sens || 'hausse')}<p class="aide" id="unite"></p><div class="deux">${champ('depart', 'Départ', c ? aff(k, c.depart) : '', { ph: 'Si connu' })}${champ('cible', 'Cible', c ? aff(k, c.cible) : '', { requis: true })}</div>${champ('dateDepart', 'Date du départ', c?.dateDepart || jour, { type: 'date', requis: true })}
     ${c ? html`<label class="bascule"><span>Je confirme la modification de cet objectif</span><input type="checkbox" name="accord"></label>` : ''}${ERR}${ok(c ? 'Modifier l’objectif' : 'Créer l’objectif')}${c ? btn('supprimerCible', 'Supprimer l’objectif', 'large', { m: k }) : ''}`, {
-    pret(z) { const s = $('[name=metrique]', z), m = e => { $('#unite').textContent = 'Valeurs en ' + unite(s.value) + '.'; if (e) $(`[name=sens][value=${s.value === 'temps5kmSec' ? 'baisse' : 'hausse'}]`, z).checked = true; }; s.onchange = m; m(); },
+    pret(z) { const s = $('[name=metrique]', z), m = e => { $('#unite').textContent = 'Valeurs en ' + unite(s.value) + '.' + (s.value === 'temps5kmSec' ? ' ' + REGLE_5KM : ''); if (e) $(`[name=sens][value=${s.value === 'temps5kmSec' ? 'baisse' : 'hausse'}]`, z).checked = true; }; s.onchange = m; m(); },
     async envoi(f) {
       const m = f.metrique, lire = v => { if (!String(v).trim()) return null; if (estTemps(m)) return String(v).includes(':') ? CARNET.lireDuree(v) : NaN; const n = CARNET.lireNombre(v); return m === 'distanceM' ? Math.round(n * 1000) : n; };
       const x = { metrique: m, sens: f.sens, depart: lire(f.depart), dateDepart: f.dateDepart, cible: lire(f.cible) };
@@ -536,18 +565,19 @@ const A = {
   recup: d => feuilleSeance.recup(Number(d.n)),
   finir: d => { const s = trouver(d.id); feuilleResultat({ s, courte: d.c === undefined ? !!etat.progressions[d.id]?.courte : d.c === '1' }); },
   passer: d => { const s = trouver(d.id); return avecAnnulation('C’est noté. On regarde devant.', n => { n.resultats.push({ id: uid('R'), seanceId: s.id, date: s.date, sport: s.sport, statut: 'manquee', exercices: [] }); delete n.progressions[s.id]; }); },
-  resultat: d => { const r = etat.resultats.find(x => x.id === d.id); ouvrir(r.titre || nomSport(r.sport), html`<p class="meta">${ico(r.sport)}${CARNET.dateLongue(r.date)}</p><div class="resume-res">${pastille(r.statut)}<p>${ligneRes(r)}</p>${r.note ? html`<p>${r.note}</p>` : ''}</div><div class="duo">${btn('corrigerRes', 'Corriger la saisie', '', { id: r.id })}${btn('annulerRes', 'Supprimer', '', { id: r.id })}</div>`); },
+  resultat: d => { const r = etat.resultats.find(x => x.id === d.id); ouvrir(r.titre || nomSport(r.sport), html`<p class="meta">${ico(r.sport)}${CARNET.dateLongue(r.date)}</p><div class="resume-res">${pastille(r.statut)}${detailRes(r)}</div><div class="duo">${btn('corrigerRes', 'Corriger la saisie', '', { id: r.id })}${btn('annulerRes', 'Supprimer', '', { id: r.id })}</div>`); },
   corrigerRes: d => feuilleResultat({ r: etat.resultats.find(x => x.id === d.id) }),
   annulerRes: d => { fermer(); return avecAnnulation('Saisie annulée.', n => { n.resultats = n.resultats.filter(r => r.id !== d.id); n.locales.forEach(l => { if (l.resId === d.id) delete l.resId; }); }); },
   deplacer: d => feuilleDeplacer(d.id), corriger: d => feuilleCorriger(d.id), mettreDate: d => { const i = $('#c-date'); i.value = d.d; i.dispatchEvent(new Event('change')); },
   repos: d => { fermer(); return avecAnnulation('Séance passée en repos. Elle ne compte plus dans le taux.', n => { (n.ajustements[d.id] ??= {}).repos = true; delete n.progressions[d.id]; }); },
   finRepos: d => { fermer(); return avecAnnulation('Séance rétablie.', n => { delete n.ajustements[d.id].repos; if (!Object.keys(n.ajustements[d.id]).length) delete n.ajustements[d.id]; }); },
   retirer: d => { fermer(); return avecAnnulation('Activité retirée.', n => { n.locales = n.locales.filter(l => l.id !== d.id); delete n.progressions[d.id]; }); },
-  ajouter: d => feuilleAjouter(d.date), mesure: () => feuilleMesure(), proto: d => { $('#c-protocole').value = d.v; },
+  ajouter: d => feuilleAjouter(d.date), mesure: () => feuilleMesure(),
   mesures: () => ouvrir('Mesures', html`${etat.mesures.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(m => html`<button type="button" class="valeur" data-a="editerMesure" data-id="${m.id}"><span>${CARNET.dateAn(m.date)}</span><b>${['fcRepos', 'vo2', 'poidsKg'].filter(k => m[k]).map(k => M[k].f(m[k])).join(' · ')}</b></button>`)}`),
   editerMesure: d => feuilleMesure(etat.mesures.find(m => m.id === d.id)), supprimerMesure: d => { fermer(); return avecAnnulation('Mesure supprimée.', n => { n.mesures = n.mesures.filter(m => m.id !== d.id); }); },
   cible: d => feuilleCible(d.m), supprimerCible: d => { fermer(); return avecAnnulation('Objectif supprimé.', n => { n.cibles = n.cibles.filter(c => c.metrique !== d.m); }); },
   bilan: feuilleBilan,
+  anecdote: () => { const b = $('.anecdote button'), o = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(o)); $('#source').hidden = !o; },
   importer: () => feuilleLire('Importer ma semaine', 'Le programme préparé avec Claude, au format PROGRAMME. Rien n’est enregistré avant ta confirmation.', verifierProgramme, etat.demo ? html`<h3>Exemples de démo</h3>${btn('exempleSuivant', 'Essayer avec la semaine prochaine', 'large')}${etat.programmes.some(p => p.id === '2027-S01') ? btn('exempleS02', 'Essayer avec la semaine 2 de 2027', 'large') : ''}` : ''),
   exempleSuivant: () => montrerErr(verifierProgramme(JSON.stringify(DEMO.semaineSuivante(jour)))), exempleS02: () => montrerErr(verifierProgramme(JSON.stringify(EXEMPLES.programme))),
   restaurer: () => feuilleLire('Restaurer', 'Choisis une sauvegarde complète. Tu verras son contenu avant de remplacer quoi que ce soit.', verifierSauvegarde)
@@ -567,6 +597,19 @@ function lirePoint(e) {
   $$('.pt', g).forEach(p => { const d = Math.abs(p.getAttribute('cx') - x); p.classList.remove('sel'); if (!m || d <= m.d) m = { p, d }; });
   m.p.classList.add('sel'); const [v, t] = m.p.dataset.l.split('|'); $('.lecture b').textContent = v; $('.lecture span').textContent = t;
 }
+/* Page Programme : glisser vers la gauche ouvre la semaine suivante, vers la droite la précédente. Le défilement vertical reste au navigateur. */
+let glisse = null, finGlisse = 0;
+const vue = $('#vue');
+vue.addEventListener('touchstart', e => { const t = e.touches[0]; glisse = onglet === 'programme' && e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 ? { x: t.clientX, y: t.clientY, t: e.timeStamp } : null; }, { passive: true });
+vue.addEventListener('touchcancel', () => { glisse = null; }, { passive: true });
+vue.addEventListener('touchend', e => {
+  if (!glisse) return;
+  const t = e.changedTouches[0], dx = t.clientX - glisse.x, dy = t.clientY - glisse.y, bref = e.timeStamp - glisse.t < 900; glisse = null;
+  if (!bref || Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+  finGlisse = Date.now(); A.sem({ n: dx < 0 ? 7 : -7 });
+  const c = $('.page', vue); c.classList.add(dx < 0 ? 'vient-droite' : 'vient-gauche');
+}, { passive: true });
+vue.addEventListener('click', e => { if (Date.now() - finGlisse < 350) { e.stopPropagation(); e.preventDefault(); } }, true); // un glissement n'ouvre pas la séance sous le doigt
 document.addEventListener('pointerdown', lirePoint); document.addEventListener('pointermove', lirePoint);
 /* Le jour change : on rafraîchit au retour dans l'application */
 const verifierJour = () => { const j = CARNET.aujourdhui(); if (j !== jour) { if (semaine === lundiDe(jour)) semaine = lundiDe(j); jour = j; } if (etat && !feuille.open) rendre(); };

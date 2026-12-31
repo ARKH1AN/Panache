@@ -1,22 +1,22 @@
 /* Données entièrement fictives, calées sur la date du jour pour simuler un usage quotidien. */
 (function (racine) {
 'use strict';
-const { plus, rang, lundiDe, semaineISO, PROTO_5KM } = CARNET;
+const { plus, rang, lundiDe, semaineISO } = CARNET;
 const S = {
   velo:  ['velo', 'Sortie vélo', 3600, ['Départ facile 10 min', 'Allure régulière 45 min', 'Retour au calme 5 min'], null],
   nage:  ['natation', 'Natation', 2400, ['Échauffement 5 min', 'Longueurs faciles 30 min', 'Retour au calme 5 min'], null],
   course:['course', 'Course en aisance', 1800, ['Marche rapide 3 min', 'Course facile 24 min, tu dois pouvoir parler', 'Marche 3 min'], 'Marche rapide 3 min, puis course facile 7 min'],
   renfo: ['renforcement', 'Renfo haut du corps', 1500, ['Échauffement épaules et poignets 5 min', 'Pompes : 4 séries, garde 2 répétitions de marge, 90 s de repos', 'Tractions : 3 séries, élastique si besoin, 2 min de repos', 'Gainage : 3 maintiens propres, 60 s de repos', 'Étirements 4 min'], 'Pompes 3 séries, puis gainage 2 maintiens, sans se presser'],
   mob:   ['mobilite', 'Mobilité et récupération', 1200, ['Hanches et chevilles 8 min', 'Dos et épaules 7 min', 'Respiration calme 5 min'], 'Hanches et dos 10 min'],
-  test:  ['course', '5 km chronométré', 2400, ['Échauffement 8 min', '5 km à allure régulière', 'Marche 4 min'], 'Course facile 10 min']
+  test:  ['course', 'Course de 6 km', 2400, ['Marche rapide 3 min', '6 km à allure régulière', 'Marche 4 min'], 'Course facile 10 min']
 };
 const COACH = [
   ['Première semaine. On installe le rythme, sans chercher la performance.', 'Régularité', 'Séances courtes et faciles.'],
   ['Deux séances terminées. Le créneau choisi fonctionne, on le garde.', 'Régularité', 'La course reste au même créneau.'],
-  ['Trois séances et un premier 5 km de référence. Les jambes étaient lourdes après le vélo.', 'Récupération', 'Rien d’intense le lendemain du vélo.'],
+  ['Trois séances et une première course de 6 km. Les jambes étaient lourdes après le vélo.', 'Récupération', 'Rien d’intense le lendemain du vélo.'],
   ['La séance partielle compte : tu as gardé le créneau. Les pompes avancent.', 'Régularité', 'Une option de 10 min chaque jour chargé.'],
   ['Quatre séances sur cinq, la meilleure semaine jusqu’ici. On ne change rien.', 'Continuité', 'Même charge, un maintien de gainage en plus.'],
-  ['Le 5 km progresse à protocole identique. La FC seule ne permet pas de conclure. Objectif de la semaine : tenir les créneaux.', 'Régularité', 'Volume stable, renforcement placé quand tu es frais.']
+  ['Le temps moyen au 5 km progresse. La FC seule ne permet pas de conclure. Objectif de la semaine : tenir les créneaux.', 'Régularité', 'Volume stable, renforcement placé quand tu es frais.']
 ];
 function programme(lundi, idx, jourCourant) {
   const id = semaineISO(lundi).id, t = { 0: S.velo, 2: S.course, 3: S.nage, 4: S.renfo, 6: idx === 1 || idx === 4 ? S.test : idx === 0 ? S.mob : S.course };
@@ -35,8 +35,8 @@ function resultat(s, date, statut, w, n) {
   if (statut === 'manquee') { r.dureeSec = null; return r; }
   if (statut === 'partielle') { r.dureeSec = Math.round(s.dureeSec * .5 / 60) * 60; r.note = 'Peu de temps, mais créneau tenu'; }
   if (s.sport === 'velo' || s.sport === 'natation') Object.assign(r, { fcMoy: 132 - w, fcMax: 158, difficulte: 3 });
-  if (s.titre === S.test[1]) Object.assign(r, { protocole: PROTO_5KM, distanceM: 5000, dureeSec: w < 3 ? 1912 : 1834, fcMoy: w < 3 ? 163 : 161, fcMax: 179, difficulte: 4, note: w < 3 ? 'Vent de face, jambes lourdes' : 'Temps sec, bonnes sensations' });
-  else if (s.sport === 'course') Object.assign(r, { protocole: 'Course facile', distanceM: 3900 + 170 * w + 60 * n, dureeSec: 1800, fcMoy: 150 - w, fcMax: 166, difficulte: 3 });
+  if (s.titre === S.test[1]) Object.assign(r, { type: 'libre', distanceM: 6000, dureeSec: w < 3 ? 2294 : 2201, fcMoy: w < 3 ? 163 : 161, fcMax: 179, difficulte: 4, note: w < 3 ? 'Vent de face, jambes lourdes' : 'Temps sec, bonnes sensations' });
+  else if (s.sport === 'course') Object.assign(r, { type: 'libre', distanceM: 3900 + 170 * w + 60 * n, dureeSec: 1800, fcMoy: 150 - w, fcMax: 166, difficulte: 3 });
   if (s.sport === 'renforcement') { r.exercices = [['pompes', POMPES[w], 'rep'], ['tractions', TRAC[w], 'rep'], ['gainage', GAIN[w], 'sec']].filter(x => x[1]).map(([nom, series, unite]) => ({ nom, series, unite })); r.difficulte = 3; }
   return r;
 }
