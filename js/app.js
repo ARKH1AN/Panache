@@ -1,7 +1,7 @@
 /* Panache — interface. Tout texte importé passe par html`` qui échappe le balisage. */
 (async function () {
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const APERCU = !!window.APERCU; // page de démonstration : ni base personnelle, ni fichiers
 const { plus, lundiDe, rang, ecart, semaineISO, M } = CARNET;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -89,11 +89,11 @@ function vueAccueil() {
     <div class="scene"><button class="jn" data-a="echeance" aria-label="Modifier l’échéance"><strong class="${dc.n > 0 && dc.n < 1000 ? '' : 'long'}">${dc.texte}</strong><span>${g.echeance ? CARNET.dateAn(g.echeance) : 'Choisir l’échéance'}${ico('crayon')}</span>${g.echeance && g.provisoire ? html`<em>Date provisoire</em>` : ''}</button>${brut(coq(plumes.length ? plumes : Array(5).fill('vide'), { label: 'Coq, ' + reg.faites + ' plumes sur ' + reg.total }))}</div>
     <p class="plumes">${legende}</p></header>
   <div class="page">
+    ${bande(l)}
     ${aFaire.length ? aFaire.map((s, i) => mission(s, i)) : !prog && !tout.length ? html`<section class="mission"><h1>Prépare ta première semaine</h1><p>Importe le programme validé avec Claude, ou note simplement ce que tu fais aujourd’hui.</p>${btn('importer', html`${ico('importer')}Importer ma semaine`, 'fort')}${btn('ajouter', html`${ico('plus')}Ajouter une activité`, 'clair', { date: jour })}</section>`
     : faits.length ? html`<section class="mission accomplie"><p class="sur">Mission du jour</p><h1>Mission accomplie</h1><p>${demain()}</p></section>`
     : html`<section class="mission repos"><p class="sur">Mission du jour</p><h1>Récupérer</h1><p>Le repos fait partie du programme : c’est là que le travail paie. ${demain()}</p>${btn('mesure', 'Noter ma FC de repos', 'clair')}</section>`}
     ${faits.map(s => html`<button class="fait" data-a="${s.id ? 'seance' : 'resultat'}" data-id="${s.id || s.res.id}">${ico(s.res.sport)}<span><b>${s.titre || nomSport(s.res.sport)}</b><small>${ligneRes(s.res) || LIB[s.res.statut]}</small></span>${pastille(s.res.statut)}</button>`)}
-    ${bande(l)}
     ${reprise(l)}
     ${objectifsSemaine(l)}
     ${dernierCoach()}
