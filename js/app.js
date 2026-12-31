@@ -1,7 +1,7 @@
 /* Panache — interface. Tout texte importé passe par html`` qui échappe le balisage. */
 (async function () {
 'use strict';
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const APERCU = !!window.APERCU; // page de démonstration : ni base personnelle, ni fichiers
 const { plus, lundiDe, rang, ecart, semaineISO, M } = CARNET;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];

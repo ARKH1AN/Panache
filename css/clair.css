@@ -2,9 +2,10 @@
 @font-face{font-family:Pochoir;src:url(../fonts/pochoir.woff2) format('woff2');font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--nuit:#0C2342;--fond:#F3F5F0;--carte:#fff;--creux:#E3E8DD;--trait:rgba(12,35,66,.16);--encre:#0C2342;--douce:#4A5A6A;--ciel:#0055A4;--vif:#0055A4;--terrain:#DFE5D8;--kaki:#65703F;--orfonce:#7A5C00;--p:Pochoir,Titres,sans-serif}
 h1,h2,h3{font-weight:600}h2{font-size:25px}h3{font-size:22px}.tete h1{font:800 48px/.95 var(--p)}.titre h1{font-size:43px}
-/* Bandeau : plus de 10 px et couleur de fond opaque, sinon iOS 26 floute le haut de l'application installée */
-.lisere{height:calc(var(--sh) + 14px);background:linear-gradient(90deg,#0055A4 33.33%,#fff 0 66.66%,#EF4135 0) bottom/100% 14px no-repeat var(--terrain)}
-#vue{padding-top:calc(var(--sh) + 14px)}
+/* Bandeau : part du haut de l'écran et descend sous la zone floutée par iOS. Sans zone sûre (navigateur, installation d'avant la 1.2.2) : 14 px opaques. */
+:root{--bande:max(14px,calc(var(--sh) + min(var(--sh),36px)))}
+.lisere{height:var(--bande);background:linear-gradient(90deg,#0055A4 33.33%,#fff 0 66.66%,#EF4135 0) var(--terrain)}
+#vue{padding-top:var(--bande)}
 .demo{background:var(--nuit);color:#fff}.demo button{color:#fff}
 .btn,.champ input,.champ textarea,select,.segments,.segments button,.choix,.choix span,.puces button,.recups button,.info,.resume-res,#erreurs:not(:empty),pre,#toast,.record,.jdate,.rond{border-radius:6px}
 .btn{background:#fff;border:1.5px solid rgba(12,35,66,.38);color:var(--encre)}.btn.fort{background:var(--france);border-color:var(--france);color:#fff}
@@ -45,6 +46,6 @@ dialog{background:#fff;color:var(--encre);border-radius:12px 12px 0 0}dialog::ba
 .chrono b{font:820 72px/.85 var(--p)}#recup.actif{color:var(--france)}.resume-res,pre{background:var(--fond)}#erreurs:not(:empty){border:1.5px solid #9B1C13}.info{border-color:rgba(0,85,164,.5)}
 #feuille-corps .bloc{background:var(--fond)}#toast{background:var(--nuit);color:#fff}#toast button{color:#fff;text-decoration:underline;text-underline-offset:3px}
 .celebration{background:linear-gradient(180deg,#E6EBE0,#CBD6C6)}.fete h2{font:820 54px/.92 var(--p)}.fete .btn{background:var(--france);border-color:var(--france);color:#fff}.record{color:#F0CF6A}
-.bienvenue{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(180deg,#DFE5D8,#CBD6C6);min-height:calc(100dvh - 14px);margin-bottom:calc(-84px - var(--sb))}.bienvenue h1{font:830 76px/.88 var(--p)}.bienvenue p{text-wrap:balance}.bienvenue small{color:#35475A}
+.bienvenue{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(180deg,#DFE5D8,#CBD6C6);min-height:calc(100dvh - var(--bande));margin-bottom:calc(-84px - var(--sb))}.bienvenue h1{font:830 76px/.88 var(--p)}.bienvenue p{text-wrap:balance}.bienvenue small{color:#35475A}
 .fete .coq{margin-top:0}
 .jn strong.long{font-size:56px}
